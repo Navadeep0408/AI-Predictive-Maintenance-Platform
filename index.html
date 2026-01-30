@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Connected Vehicle Predictive Maintenance Command Center</title>
+  <style>
+    :root{
+      --bg:#f4f6f9; --text:#1f2933; --muted:#6b7280; --header-bg:#111827;
+      --header-text:#f9fafb; --card-bg:#ffffff; --card-border:transparent;
+      --card-shadow:0 2px 6px rgba(15,23,42,0.06); --table-header-bg:#f9fafb;
+      --table-header-text:#4b5563; --table-row-alt:#f9fafb; --pre-bg:#f9fafb;
+      --toast-bg:#111827; --toast-text:#f9fafb;
+    }
+    body.dark-mode{
+      --bg:#020617; --text:#e5e7eb; --muted:#9ca3af; --header-bg:#020617;
+      --header-text:#e5e7eb; --card-bg:#020617; --card-border:#1f2937;
+      --card-shadow:none; --table-header-bg:#020617; --table-header-text:#e5e7eb;
+      --table-row-alt:#020617; --pre-bg:#020617; --toast-bg:#f9fafb; --toast-text:#111827;
+    }
+
+    body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;background:var(--bg);color:var(--text);}
+    header{background:var(--header-bg);color:var(--header-text);padding:16px 32px;display:flex;justify-content:space-between;align-items:center;}
+    header h1{margin:0;font-size:24px;} header p{margin:4px 0 0 0;font-size:13px;opacity:0.85;}
+    .container{padding:24px 32px 40px;} .row{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:24px;}
+    .card{background:var(--card-bg);border-radius:12px;padding:16px 18px;box-shadow:var(--card-shadow);border:1px solid var(--card-border);flex:1;min-width:220px;}
+    .card h2{font-size:16px;margin:0 0 8px;color:var(--table-header-text);}
+    .metric{font-size:28px;font-weight:600;margin-bottom:4px;color:#2563eb;} .metric-label{font-size:12px;color:var(--muted);}
+
+    /* Compact button style used everywhere */
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center;
+      padding:6px 10px; font-size:13px; border-radius:8px; cursor:pointer;
+      min-width:110px; height:34px; box-sizing:border-box; border:none;
+    }
+    .btn.primary{background:#2563eb;color:#fff;}
+    .btn.primary:hover{background:#1d4ed8;}
+    .btn.secondary{background:#eef2ff;color:#111827;border:1px solid #dbeafe;}
+    .btn.reset{background:#ef4444;color:#fff;}
+    .btn.reset:hover{background:#dc2626;}
+    .btn.outline{background:transparent;border:1px solid:#9ca3af;color:var(--text);}
+    .btn:disabled{opacity:0.6;cursor:not-allowed;}
+
+    table{width:100%;border-collapse:collapse;font-size:13px;}
+    th,td{padding:8px 10px;border-bottom:1px solid #e5e7eb;text-align:left;}
+    th{font-weight:600;background:var(--table-header-bg);color:var(--table-header-text);}
+    tr:nth-child(even) td{background:var(--table-row-alt);}
+
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:500;}
+    .tag-risk{background:#fee2e2;color:#b91c1c;} .tag-normal{background:#d1fae5;color:#065f46;}
+    .tag-high{background:#fee2e2;color:#b91c1c;} .tag-low{background:#e0f2fe;color:#0369a1;}
+
+    .split{display:flex;flex-wrap:wrap;gap:16px;} .split>.card{flex:1;min-width:280px;}
+    pre{white-space:pre-wrap;background:var(--pre-bg);border-radius:8px;padding:10px;max-height:260px;overflow-y:auto;font-size:12px;}
+    .chat-line{margin-bottom:8px;font-size:13px;} .chat-system{color:var(--text);} .chat-user{color:var(--muted);margin-left:12px;}
+
+    label{font-size:12px;color:var(--muted);margin-right:6px;}
+    select{font-size:12px;padding:6px 8px;border-radius:8px;border:1px solid:#d1d5db;background:#fff;height:34px;}
+
+    /* Fleet controls: vertical column layout (stacked buttons) */
+    .fleet-controls { display:flex; flex-direction:column; gap:8px; margin-top:8px; align-items:flex-start; }
+    .fleet-controls .filter { display:flex; gap:8px; align-items:center; }
+    .fleet-controls .actions { display:flex; flex-direction:column; gap:8px; width:100%; }
+    .fleet-controls .actions .btn { width: 170px; } /* uniform width for stacked buttons */
+
+    /* Small helper for other sections that used controls earlier (unchanged) */
+    .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+
+    /* Loading overlay */
+    #loading-overlay{position:fixed;inset:0;background:rgba(15,23,42,0.25);display:none;justify-content:center;align-items:center;z-index:100;backdrop-filter:blur(2px);}
+    #loading-overlay-inner{background:#111827;color:#f9fafb;padding:16px 20px;border-radius:12px;display:flex;align-items:center;gap:10px;}
+    .spinner{width:20px;height:20px;border-radius:999px;border:3px solid rgba(249,250,251,0.2);border-top-color:#fbbf24;animation:spin .8s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    canvas{background:var(--pre-bg);border-radius:8px;}
+
+    /* Toast container */
+    #toast-container{position:fixed;bottom:16px;right:16px;display:flex;flex-direction:column;gap:8px;z-index:150;}
+    .toast{background:var(--toast-bg);color:var(--toast-text);padding:10px 14px;border-radius:999px;font-size:12px;box-shadow:0 4px 10px rgba(0,0,0,0.3);opacity:0.95;display:flex;align-items:center;gap:6px;}
+
+    /* Responsive: if viewport narrow, let stack shrink */
+    @media (max-width:720px){
+      .fleet-controls .actions .btn { width: 120px; }
+      select { height:32px; padding:4px 8px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Connected Vehicle Predictive Maintenance Command Center</h1>
+    <p>Agentic AI for proactive maintenance, automated scheduling, and secure AI orchestration.</p>
+  </div>
+  <div class="header-right">
+    <button class="btn secondary" id="theme-toggle" onclick="toggleTheme()">🌙 Dark mode</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Top Controls & Metrics -->
+  <div class="row">
+    <div class="card" style="flex:2;">
+      <h2>Fleet Health Overview</h2>
+      <p style="font-size:13px;color:var(--muted);">Monitor fleet status, simulate incoming telemetry and review AI-driven maintenance actions.</p>
+
+      <!-- Vertical stacked controls for Fleet -->
+      <div class="fleet-controls">
+        <div class="filter">
+          <label for="vehicle-filter" style="margin:0;">Filter:</label>
+          <select id="vehicle-filter" onchange="onVehicleFilterChange()">
+            <option value="all">All vehicles</option>
+          </select>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" id="btn-sim" onclick="runSimulation()">Run Simulation</button>
+          <button class="btn secondary" id="btn-breakdown" onclick="simulateBreakdown()">Simulate Breakdown</button>
+          <button class="btn reset" id="btn-reset" onclick="resetSystem()">Reset Data</button>
+          <button class="btn secondary" id="btn-export" onclick="exportLogs()">Export Logs (Text)</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="card"><h2>Total Vehicles Monitored</h2><div class="metric" id="metric-total-vehicles">0</div><div class="metric-label">Vehicles with telemetry</div></div>
+
+    <div class="card"><h2>Vehicles at Elevated Risk</h2><div class="metric" id="metric-risk-vehicles">0</div><div class="metric-label">High-risk predictions</div></div>
+
+    <div class="card"><h2>Appointments Scheduled</h2><div class="metric" id="metric-appointments">0</div><div class="metric-label">AI-created bookings</div></div>
+
+    <div class="card"><h2>High-Risk UEBA Alerts</h2><div class="metric" id="metric-ueba-high">0</div><div class="metric-label">Agent anomalies</div></div>
+  </div>
+
+  <!-- Business Impact + Service Center Load -->
+  <div class="row">
+    <div class="card">
+      <h2>Business Impact (Estimated)</h2>
+      <p style="font-size:13px;color:var(--muted);">Based on current high-risk detections and preventive visits.</p>
+      <p style="font-size:13px;">
+        <strong>Breakdowns avoided:</strong> <span id="metric-breakdowns">0.0</span><br>
+        <strong>Downtime saved:</strong> <span id="metric-downtime">0</span> hours<br>
+        <strong>Cost savings (approx):</strong> ₹<span id="metric-cost">0</span>
+      </p>
+      <p style="font-size:11px;color:var(--muted);">Assumptions: each high-risk case mitigated avoids ~0.3 breakdowns; each appointment saves ~2 hours at ₹2000/hour.</p>
+    </div>
+
+    <div class="card">
+      <h2>Service Center Load</h2>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:6px;">Distribution of scheduled appointments across service centers.</p>
+      <table id="service-load-table"><thead><tr><th>Service Center</th><th>Location</th><th>Active Appointments</th></tr></thead><tbody><tr><td colspan="3">No appointments yet.</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- Predictions + RCA/CAPA -->
+  <div class="row">
+    <div class="card" style="flex:2;">
+      <h2>Failure Risk Predictions</h2>
+      <table id="predictions-table"><thead><tr><th>Vehicle ID</th><th>Timestamp (UTC)</th><th>Status</th><th>Risk Score</th><th>Issue</th></tr></thead><tbody><tr><td colspan="5">No data yet.</td></tr></tbody></table>
+    </div>
+
+    <div class="card" style="flex:1;"><h2>RCA / CAPA Details</h2><pre id="rca-capa-panel">Select an appointment to view details.</pre></div>
+  </div>
+
+  <!-- Appointments + UEBA -->
+  <div class="split">
+    <div class="card">
+      <h2>Scheduled Appointments</h2>
+      <table id="appointments-table"><thead><tr><th>Vehicle</th><th>Service Center</th><th>Location</th><th>Time</th><th>Status</th></tr></thead><tbody><tr><td colspan="5">No appointments yet.</td></tr></tbody></table>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>UEBA Agent Activity</h2>
+        <button class="btn secondary" id="btn-clear-ueba" style="height:32px;padding:6px 8px;font-size:12px;" onclick="clearUeba()">Clear Logs</button>
+      </div>
+      <table id="ueba-table"><thead><tr><th>Time</th><th>Agent</th><th>Action</th><th>Risk</th></tr></thead><tbody><tr><td colspan="4">No UEBA logs yet.</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <!-- Telemetry Chart + Agent Workflow -->
+  <div class="row">
+    <div class="card">
+      <h2>Engine Temperature Trend (Selected Vehicle)</h2>
+      <p style="font-size:12px;color:var(--muted);">Recent engine temperature points derived from telemetry for the selected vehicle.</p>
+      <canvas id="telemetry-chart" width="600" height="220"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Agent Workflow Status</h2>
+      <p style="font-size:12px;color:var(--muted);">High-level view of the agent pipeline for the current dataset.</p>
+      <ol id="workflow-steps" style="font-size:13px;padding-left:18px;">
+        <li data-step="telemetry">Telemetry received from vehicles</li>
+        <li data-step="prediction">Failure risk scored by Prediction Agent</li>
+        <li data-step="scheduling">Service slot booked by Scheduling Agent</li>
+        <li data-step="communication">Customer engagement initiated</li>
+        <li data-step="ueba">UEBA monitoring applied on agent actions</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- Customer Interaction + UEBA Policy -->
+  <div class="row">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2>Customer Communication Preview</h2>
+        <button class="btn outline" id="btn-voice-small" onclick="playVoice()" style="height:32px;padding:6px 8px;font-size:12px;">🔊 Play as Voice</button>
+      </div>
+      <div id="chat-preview"><p>No customer communication yet.</p></div>
+    </div>
+
+    <div class="card">
+      <h2>UEBA Policy Rules (Illustrative)</h2>
+      <ul style="font-size:13px;color:var(--muted);padding-left:18px;">
+        <li>Low risk: Standard scheduling or dashboard updates within authorized scope.</li>
+        <li>Medium risk: Access to sensitive diagnostics or bulk vehicle data.</li>
+        <li>High risk: Attempts to export restricted datasets or override safety constraints.</li>
+        <li>High-risk events are blocked in real time and surfaced to OEM admins for review.</li>
+      </ul>
+      <p style="font-size:12px;color:var(--muted);">This ensures AI agents operate within defined governance boundaries as autonomous workflows scale.</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Loading overlay -->
+<div id="loading-overlay"><div id="loading-overlay-inner"><div class="spinner"></div><div>Processing agent workflow…</div></div></div>
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script>
+const API_BASE = "http://127.0.0.1:8000";
+let isLoading=false, predictionsData=[], appointmentsData=[], uebaData=[], telemetryData=[], selectedVehicle="all", lastHighRiskCount=0;
+
+function setLoading(on){
+  isLoading = on;
+  document.getElementById("loading-overlay").style.display = on ? "flex" : "none";
+  ["btn-sim","btn-reset","btn-export","btn-clear-ueba","btn-breakdown"].forEach(id=>{ const el=document.getElementById(id); if(el) el.disabled = on; });
+}
+
+function showToast(msg){ const container=document.getElementById("toast-container"); const t=document.createElement("div"); t.className="toast"; t.innerHTML=`🔔 <span>${msg}</span>`; container.appendChild(t); setTimeout(()=>t.remove(),4000); }
+
+async function runSimulation(){ try{ setLoading(true); await fetch(API_BASE+"/simulate",{method:"POST"}); await loadAllData(); showToast("Telemetry simulation completed."); } finally{ setLoading(false); } }
+async function simulateBreakdown(){ try{ setLoading(true); await fetch(API_BASE+"/simulate_breakdown",{method:"POST"}); await loadAllData(); showToast("Critical breakdown scenario simulated for demo vehicle."); } finally{ setLoading(false); } }
+async function resetSystem(){ try{ setLoading(true); await fetch(API_BASE+"/reset",{method:"POST"}); await loadAllData(); showToast("System reset successfully."); } finally{ setLoading(false); } }
+async function clearUeba(){ try{ setLoading(true); await fetch(API_BASE+"/clear_ueba",{method:"POST"}); await loadAllData(); } finally{ setLoading(false); } }
+
+async function exportLogs(){
+  try{
+    setLoading(true);
+    const [predictions, appointments, ueba] = await Promise.all([
+      fetch(API_BASE + "/dashboard/predictions").then(r=>r.json()),
+      fetch(API_BASE + "/dashboard/appointments").then(r=>r.json()),
+      fetch(API_BASE + "/dashboard/ueba").then(r=>r.json()),
+    ]);
+    const now = new Date().toISOString(); let text = `PREDICTIVE MAINTENANCE LOGS EXPORT\nGenerated at: ${now}\n\n`;
+    text += "== Failure Risk Predictions ==\nVehicle ID\tTimestamp (UTC)\tFailure Risk\tRisk Score (%)\tPredicted Issue\n";
+    if(!predictions.length) text += "[No prediction records]\n"; else predictions.forEach(p=>{ const r = p.failure_risk ? "Elevated" : "Normal"; const rp = Math.round((p.risk_score||0)*100); text+=`${p.vehicle_id}\t${p.timestamp}\t${r}\t${rp}\t${p.predicted_issue}\n`; });
+    text += "\n== Scheduled Appointments ==\nVehicle ID\tService Center\tLocation\tScheduled Time\tStatus\n";
+    if(!appointments.length) text += "[No appointment records]\n"; else appointments.forEach(a=>{ text+=`${a.vehicle_id}\t${a.service_center_name}\t${a.service_center_location}\t${a.scheduled_time}\t${a.status}\n`; });
+    text += "\n== UEBA Agent Activity ==\nTimestamp\tAgent\tAction\tRisk Level\tDetails\n";
+    if(!ueba.length) text += "[No UEBA records]\n"; else ueba.forEach(e=>{ text+=`${e.timestamp}\t${e.agent_name}\t${e.action}\t${e.risk_level}\t${e.details}\n`; });
+    const blob = new Blob([text], {type:"text/plain;charset=utf-8"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=url; a.download="maintenance_logs.txt"; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  } finally { setLoading(false); }
+}
+
+async function loadAllData(){
+  const [predictions, appointments, ueba, telemetry] = await Promise.all([
+    fetch(API_BASE + "/dashboard/predictions").then(r=>r.json()),
+    fetch(API_BASE + "/dashboard/appointments").then(r=>r.json()),
+    fetch(API_BASE + "/dashboard/ueba").then(r=>r.json()),
+    fetch(API_BASE + "/dashboard/telemetry").then(r=>r.json()),
+  ]);
+  predictionsData = predictions; appointmentsData = appointments; uebaData = ueba; telemetryData = telemetry;
+  populateVehicleFilter(); updateMetrics(predictionsData, appointmentsData, uebaData); renderPredictions(); renderAppointments(); renderUeba(); renderServiceLoad(); renderTelemetryChart(); renderChat(); updateWorkflowHighlight();
+}
+
+function getSelectedVehicleId(){ if(selectedVehicle==="all") return null; const n=Number(selectedVehicle); return Number.isNaN(n)?null:n; }
+function onVehicleFilterChange(){ const sel=document.getElementById("vehicle-filter"); selectedVehicle = sel.value; renderPredictions(); renderAppointments(); renderTelemetryChart(); renderChat(); }
+
+function populateVehicleFilter(){ const select=document.getElementById("vehicle-filter"); const prev=selectedVehicle; const ids=new Set(); predictionsData.forEach(p=>ids.add(p.vehicle_id)); appointmentsData.forEach(a=>ids.add(a.vehicle_id)); telemetryData.forEach(t=>ids.add(t.vehicle_id)); select.innerHTML=`<option value="all">All vehicles</option>`; Array.from(ids).sort((a,b)=>a-b).forEach(id=>{ const opt=document.createElement("option"); opt.value=String(id); opt.textContent=`Vehicle ${id}`; select.appendChild(opt); }); if(prev && [...ids].map(String).includes(prev)){ select.value=prev; selectedVehicle=prev; } else { select.value="all"; selectedVehicle="all"; } }
+
+function updateMetrics(preds, apps, ueba){ const totalVehicles = new Set(preds.map(p=>p.vehicle_id)).size; const highRiskCount = preds.filter(p=>p.failure_risk).length; const apptCount = apps.length; const highRiskUeba = ueba.filter(x=>x.risk_level==="High").length; document.getElementById("metric-total-vehicles").innerText = totalVehicles||0; document.getElementById("metric-risk-vehicles").innerText = highRiskCount||0; document.getElementById("metric-appointments").innerText = apptCount||0; document.getElementById("metric-ueba-high").innerText = highRiskUeba||0; const breakdownsAvoided = (highRiskCount*0.3).toFixed(1); const downtimeSaved = apptCount*2; const costSaved = downtimeSaved*2000; document.getElementById("metric-breakdowns").innerText = breakdownsAvoided; document.getElementById("metric-downtime").innerText = downtimeSaved; document.getElementById("metric-cost").innerText = costSaved.toLocaleString("en-IN"); if(highRiskCount>lastHighRiskCount){ showToast(`New high-risk vehicles detected (total: ${highRiskCount}).`); } lastHighRiskCount = highRiskCount; }
+
+function renderPredictions(){ const tbody=document.querySelector("#predictions-table tbody"); tbody.innerHTML=""; let preds = predictionsData; const veh=getSelectedVehicleId(); if(veh!==null) preds = preds.filter(p=>p.vehicle_id===veh); if(!preds.length){ tbody.innerHTML=`<tr><td colspan="5">No data yet.</td></tr>`; return; } preds.forEach(p=>{ const tag = p.failure_risk ? `<span class="tag tag-risk">Elevated</span>`:`<span class="tag tag-normal">Normal</span>`; const riskPct = Math.round((p.risk_score||0)*100); const row = `<tr><td>${p.vehicle_id}</td><td>${p.timestamp}</td><td>${tag}</td><td>${riskPct}%</td><td>${p.predicted_issue}</td></tr>`; tbody.innerHTML += row; }); }
+
+function renderAppointments(){ const tbody=document.querySelector("#appointments-table tbody"); tbody.innerHTML=""; let apps = appointmentsData; const veh=getSelectedVehicleId(); if(veh!==null) apps = apps.filter(a=>a.vehicle_id===veh); if(!apps.length){ tbody.innerHTML=`<tr><td colspan="5">No appointments yet.</td></tr>`; document.getElementById("rca-capa-panel").innerText = "Select an appointment to view details."; return; } apps.forEach(a=>{ const row=document.createElement("tr"); row.innerHTML = `<td>${a.vehicle_id}</td><td>${a.service_center_name}</td><td>${a.service_center_location}</td><td>${a.scheduled_time}</td><td>${a.status}</td>`; row.onclick = ()=>{ document.getElementById("rca-capa-panel").innerText = a.rca_capa; }; tbody.appendChild(row); }); }
+
+function renderUeba(){ const tbody=document.querySelector("#ueba-table tbody"); tbody.innerHTML=""; if(!uebaData.length){ tbody.innerHTML=`<tr><td colspan="4">No UEBA logs yet.</td></tr>`; return; } uebaData.forEach(log=>{ const tag = log.risk_level==="High" ? `<span class="tag tag-high">High</span>`:`<span class="tag tag-low">Low</span>`; const row = `<tr><td>${log.timestamp}</td><td>${log.agent_name}</td><td>${log.action}</td><td>${tag}</td></tr>`; tbody.innerHTML += row; }); }
+
+function renderServiceLoad(){ const tbody=document.querySelector("#service-load-table tbody"); tbody.innerHTML=""; if(!appointmentsData.length){ tbody.innerHTML=`<tr><td colspan="3">No appointments yet.</td></tr>`; return; } const map=new Map(); appointmentsData.forEach(a=>{ const key = a.service_center_name + "||" + a.service_center_location; if(!map.has(key)) map.set(key,0); map.set(key,map.get(key)+1); }); map.forEach((count,key)=>{ const [name,loc]=key.split("||"); const row = `<tr><td>${name}</td><td>${loc}</td><td>${count}</td></tr>`; tbody.innerHTML += row; }); }
+
+function renderTelemetryChart(){ const canvas=document.getElementById("telemetry-chart"); const ctx=canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height); let data = telemetryData; const veh=getSelectedVehicleId(); if(veh!==null) data = data.filter(t=>t.vehicle_id===veh); if(!data.length){ ctx.fillStyle="#6b7280"; ctx.font="12px system-ui"; ctx.fillText("No telemetry available for current selection.",10,20); return; } data = data.slice(-20); data.sort((a,b)=>a.timestamp.localeCompare(b.timestamp)); const temps = data.map(d=>d.engine_temp); const minT = Math.min(...temps); const maxT = Math.max(...temps); const margin=30; const w = canvas.width - margin*2; const h = canvas.height - margin*2; ctx.strokeStyle="#9ca3af"; ctx.beginPath(); ctx.moveTo(margin,margin); ctx.lineTo(margin,margin+h); ctx.lineTo(margin+w,margin+h); ctx.stroke(); if(maxT===minT){ ctx.fillStyle="#6b7280"; ctx.fillText("Temperature constant at " + maxT + "°C", margin+10, margin+20); return; } ctx.strokeStyle="#2563eb"; ctx.beginPath(); data.forEach((d,i)=>{ const x = margin + (i/Math.max(1,data.length-1))*w; const norm = (d.engine_temp - minT)/(maxT-minT); const y = margin + h - norm*h; if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke(); ctx.fillStyle="#6b7280"; ctx.font="11px system-ui"; ctx.fillText(`Engine temp (${minT}–${maxT}°C)`, margin, margin-8); }
+
+function renderChat(){ const div=document.getElementById("chat-preview"); div.innerHTML=""; let preds = predictionsData.filter(p=>p.failure_risk); let apps = appointmentsData; const veh=getSelectedVehicleId(); if(veh!==null){ preds = preds.filter(p=>p.vehicle_id===veh); apps = apps.filter(a=>a.vehicle_id===veh); } if(!apps.length || !preds.length){ div.innerHTML = `<p>No customer communication yet.</p>`; return; } const p = preds[0]; const a = apps[apps.length-1]; const riskPct = Math.round((p.risk_score||0)*100); div.innerHTML = `<div class="chat-line chat-system"><strong>Assistant:</strong> We have identified a potential issue in your vehicle (ID ${p.vehicle_id}): ${p.predicted_issue}.</div><div class="chat-line chat-system"><strong>Assistant:</strong> Current estimated failure risk is around ${riskPct}%. To prevent an unexpected breakdown, a preventive maintenance visit is recommended.</div><div class="chat-line chat-system"><strong>Assistant:</strong> A slot is available at ${a.service_center_name} (${a.service_center_location}) on ${a.scheduled_time}. Would you like to confirm this appointment?</div><div class="chat-line chat-user"><strong>Customer:</strong> Yes, please confirm the appointment.</div><div class="chat-line chat-system"><strong>Assistant:</strong> Your appointment has been confirmed. You will receive a reminder prior to your visit.</div>`; }
+
+function updateWorkflowHighlight(){ const steps=document.querySelectorAll("#workflow-steps li"); steps.forEach(li=>{ li.style.fontWeight="400"; li.style.opacity="0.6"; }); if(telemetryData.length){ const el=document.querySelector('li[data-step="telemetry"]'); if(el){ el.style.fontWeight="600"; el.style.opacity="1"; } } if(predictionsData.length){ const el=document.querySelector('li[data-step="prediction"]'); if(el){ el.style.fontWeight="600"; el.style.opacity="1"; } } if(appointmentsData.length){ const el=document.querySelector('li[data-step="scheduling"]'); if(el){ el.style.fontWeight="600"; el.style.opacity="1"; } } if(appointmentsData.length && predictionsData.some(p=>p.failure_risk)){ const el=document.querySelector('li[data-step="communication"]'); if(el){ el.style.fontWeight="600"; el.style.opacity="1"; } } if(uebaData.length){ const el=document.querySelector('li[data-step="ueba"]'); if(el){ el.style.fontWeight="600"; el.style.opacity="1"; } } }
+
+function playVoice(){ const synth=window.speechSynthesis; if(!synth){ alert("Text-to-speech not supported"); return; } synth.cancel(); const chatDiv=document.getElementById("chat-preview"); const text = chatDiv.innerText || "No customer communication available yet."; const utter = new SpeechSynthesisUtterance(text); utter.rate=1.0; utter.pitch=1.0; synth.speak(utter); }
+
+function toggleTheme(){ const body=document.body; const btn=document.getElementById("theme-toggle"); const isDark=body.classList.toggle("dark-mode"); btn.textContent = isDark ? "☀️ Light mode" : "🌙 Dark mode"; }
+
+window.onload = ()=>{ loadAllData().catch(console.error); setInterval(()=>{ if(!isLoading) loadAllData().catch(console.error); },8000); };
+</script>
+</body>
+</html>
